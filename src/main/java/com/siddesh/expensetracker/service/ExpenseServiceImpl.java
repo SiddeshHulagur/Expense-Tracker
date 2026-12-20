@@ -6,11 +6,9 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.siddesh.expensetracker.entity.Expense;
-import com.siddesh.expensetracker.entity.User;
 import com.siddesh.expensetracker.mongo.document.ExpenseDocument;
 import com.siddesh.expensetracker.mongo.repository.ExpenseDocumentRepository;
 import com.siddesh.expensetracker.mongo.service.SequenceGeneratorService;
-import com.siddesh.expensetracker.repository.UserRepository;
 
 @Service
 public class ExpenseServiceImpl implements ExpenseService {
@@ -18,36 +16,30 @@ public class ExpenseServiceImpl implements ExpenseService {
     private static final String EXPENSE_SEQUENCE = "expense_sequence";
 
     private final ExpenseDocumentRepository expenseDocumentRepository;
-    private final UserRepository userRepository;
     private final SequenceGeneratorService sequenceGeneratorService;
 
     public ExpenseServiceImpl(ExpenseDocumentRepository expenseDocumentRepository,
-                              UserRepository userRepository,
                               SequenceGeneratorService sequenceGeneratorService) {
         this.expenseDocumentRepository = expenseDocumentRepository;
-        this.userRepository = userRepository;
         this.sequenceGeneratorService = sequenceGeneratorService;
     }
 
     @Override
     public List<Expense> getAllExpensesByUserId(Long userId) {
-        User user = getUserOrThrow(userId);
         return expenseDocumentRepository.findByUserId(userId)
                 .stream()
-                .map(document -> toExpense(document, user))
+                .map(this::toExpense)
                 .toList();
     }
 
     @Override
     public Optional<Expense> getExpenseByIdAndUserId(Long id, Long userId) {
-        User user = getUserOrThrow(userId);
         return expenseDocumentRepository.findByExpenseIdAndUserId(id, userId)
-                .map(document -> toExpense(document, user));
+                .map(this::toExpense);
     }
 
     @Override
     public Expense createExpense(Expense expense, Long userId) {
-        User user = getUserOrThrow(userId);
         long nextId = sequenceGeneratorService.getNextSequence(EXPENSE_SEQUENCE);
 
         ExpenseDocument document = ExpenseDocument.builder()
@@ -60,12 +52,11 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .build();
 
         ExpenseDocument saved = expenseDocumentRepository.save(document);
-        return toExpense(saved, user);
+        return toExpense(saved);
     }
 
     @Override
     public Optional<Expense> updateExpense(Long id, Expense expenseDetails, Long userId) {
-        User user = getUserOrThrow(userId);
         return expenseDocumentRepository.findByExpenseIdAndUserId(id, userId)
                 .map(document -> {
                     document.setDescription(expenseDetails.getDescription());
@@ -73,7 +64,7 @@ public class ExpenseServiceImpl implements ExpenseService {
                     document.setDate(expenseDetails.getDate());
                     document.setCategory(expenseDetails.getCategory());
                     ExpenseDocument saved = expenseDocumentRepository.save(document);
-                    return toExpense(saved, user);
+                    return toExpense(saved);
                 });
     }
 
@@ -83,19 +74,13 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .ifPresent(expenseDocumentRepository::delete);
     }
 
-    private Expense toExpense(ExpenseDocument document, User user) {
+    private Expense toExpense(ExpenseDocument document) {
         return new Expense(
                 document.getExpenseId(),
                 document.getDescription(),
                 document.getAmount(),
                 document.getDate(),
-                document.getCategory(),
-                user
+                document.getCategory()
         );
-    }
-
-    private User getUserOrThrow(Long userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + userId));
     }
 }

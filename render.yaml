@@ -10,5 +10,3 @@ services:
         sync: false
       - key: SPRING_DATA_MONGODB_DATABASE
         value: expense_tracker
-      - key: JWT_SECRET_KEY
-        generateValue: true

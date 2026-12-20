@@ -3,7 +3,6 @@ class ExpenseTrackerApp {
     constructor() {
     // --- STATE MANAGEMENT ---
     this.apiBaseUrls = this._buildApiBaseList();
-    this.token = localStorage.getItem('token');
         this.expenses = [];
         this.undoTimeout = null;
 
@@ -18,17 +17,10 @@ class ExpenseTrackerApp {
     }
 
     _selectDOMElements() {
-        this.authContainer = document.getElementById('auth-container');
-        this.dashboardContainer = document.getElementById('dashboard-container');
-        this.loginForm = document.getElementById('login-form');
-        this.registerForm = document.getElementById('register-form');
         this.expenseForm = document.getElementById('expense-form');
         this.expenseList = document.getElementById('expense-list');
         this.errorMessage = document.getElementById('error-message');
         this.toast = document.getElementById('toast-notification');
-        this.showRegisterLink = document.getElementById('show-register');
-        this.showLoginLink = document.getElementById('show-login');
-        this.logoutBtn = document.getElementById('logout-btn');
         this.cancelEditBtn = document.getElementById('cancel-edit-btn');
     }
 
@@ -73,13 +65,6 @@ class ExpenseTrackerApp {
     }
 
     _bindEventListeners() {
-        this.showRegisterLink.addEventListener('click', this._toggleForms.bind(this));
-        this.showLoginLink.addEventListener('click', this._toggleForms.bind(this));
-        
-        this.registerForm.addEventListener('submit', this._handleRegister.bind(this));
-        this.loginForm.addEventListener('submit', this._handleLogin.bind(this));
-        this.logoutBtn.addEventListener('click', this._handleLogout.bind(this));
-
         this.expenseForm.addEventListener('submit', this._handleExpenseSubmit.bind(this));
         this.expenseList.addEventListener('click', this._handleExpenseListClick.bind(this));
         this.cancelEditBtn.addEventListener('click', this._resetExpenseForm.bind(this));
@@ -90,24 +75,12 @@ class ExpenseTrackerApp {
     }
 
     // --- UI LOGIC ---
-    _toggleForms(e) {
-        e.preventDefault();
-        this.loginForm.classList.toggle('hidden');
-        this.registerForm.classList.toggle('hidden');
-    }
-
     _updateUI() {
-        if (this.token) {
-            this.authContainer.classList.add('hidden');
-            this.dashboardContainer.classList.remove('hidden');
-            this.fetchExpenses();
-        } else {
-            this.authContainer.classList.remove('hidden');
-            this.dashboardContainer.classList.add('hidden');
-        }
+        this.fetchExpenses();
     }
 
     _displayMessage(element, message) {
+        if (!element) return;
         element.textContent = message;
         element.style.display = 'block';
         setTimeout(() => { element.style.display = 'none'; }, 3000);
@@ -172,9 +145,6 @@ class ExpenseTrackerApp {
             method,
             headers: { 'Content-Type': 'application/json' }
         };
-        if (this.token) {
-            options.headers['Authorization'] = `Bearer ${this.token}`;
-        }
         if (body) {
             options.body = JSON.stringify(body);
         }
@@ -204,13 +174,6 @@ class ExpenseTrackerApp {
                 if (!response.ok) {
                     const message = (data && data.message) || `Request failed with status ${response.status}`;
                     const retryableStatus = [404, 502, 503, 504].includes(response.status);
-
-                    if ([401, 403].includes(response.status)) {
-                        console.warn('[ExpenseTracker] Authentication failed. Clearing stored token.');
-                        this._handleLogout();
-                        this._displayMessage(this.errorMessage, 'Session expired. Please log in again.');
-                        throw new Error(message);
-                    }
 
                     if (retryableStatus && i < this.apiBaseUrls.length - 1) {
                         console.warn(`[ExpenseTracker] ${response.status} from ${baseUrl}${endpoint}. Trying next API base...`);
@@ -247,51 +210,6 @@ class ExpenseTrackerApp {
     }
 
     // --- EVENT HANDLERS ---
-    async _handleRegister(e) {
-        e.preventDefault();
-        const data = Object.fromEntries(new FormData(e.target).entries());
-        const body = {
-            firstName: data['register-firstname'],
-            lastName: data['register-lastname'],
-            email: data['register-email'],
-            password: data['register-password']
-        };
-        try {
-            const result = await this._apiFetch('/api/auth/register', 'POST', body);
-            this.token = result.token;
-            localStorage.setItem('token', this.token);
-            this._updateUI();
-            this.registerForm.reset();
-        } catch (error) {
-            console.error('Registration failed:', error);
-        }
-    }
-
-    async _handleLogin(e) {
-        e.preventDefault();
-        const data = Object.fromEntries(new FormData(e.target).entries());
-        const body = {
-            email: data['login-email'],
-            password: data['login-password']
-        };
-        try {
-            const result = await this._apiFetch('/api/auth/login', 'POST', body);
-            this.token = result.token;
-            localStorage.setItem('token', this.token);
-            this._updateUI();
-            this.loginForm.reset();
-        } catch (error) {
-            console.error('Login failed:', error);
-        }
-    }
-
-    _handleLogout() {
-        this.token = null;
-        localStorage.removeItem('token');
-        this.expenses = [];
-        this._updateUI();
-    }
-    
     async fetchExpenses() {
         try {
             this.expenses = (await this._apiFetch('/api/expenses')) || [];

@@ -3,8 +3,6 @@ package com.siddesh.expensetracker.entity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -23,7 +21,4 @@ public class Expense {
     private LocalDate date;
 
     private String category;
-
-    @JsonIgnore
-    private User user;
 }
